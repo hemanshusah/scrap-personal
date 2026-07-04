@@ -1,0 +1,11 @@
+# Clear npm cache
+npm cache clean --force
+
+# Remove existing node_modules and lock file
+rm -rf node_modules package-lock.json
+
+# Reinstall dependencies
+npm install
+
+# Start the development server
+npm run dev

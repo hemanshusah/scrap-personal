@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>LinkedIn Assistant</title>
+    <style>
+        body {
+            width: 350px;
+            padding: 15px;
+            font-family: Arial, sans-serif;
+            margin: 0;
+        }
+
+        .container {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border-bottom: 1px solid #e0e0e0;
+            padding-bottom: 10px;
+        }
+
+        .logo {
+            width: 24px;
+            height: 24px;
+        }
+
+        .status-box {
+            background-color: #f3f6f8;
+            border-radius: 8px;
+            padding: 12px;
+        }
+
+        .status-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+        }
+
+        .value {
+            font-weight: bold;
+            color: #0a66c2;
+        }
+
+        .settings-section {
+            background-color: #f3f6f8;
+            border-radius: 8px;
+            padding: 12px;
+        }
+
+        .input-group {
+            margin-bottom: 10px;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+            font-size: 13px;
+        }
+
+        input[type="text"], textarea {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+            font-size: 13px;
+            box-sizing: border-box;
+        }
+
+        textarea {
+            height: 60px;
+            resize: none;
+        }
+
+        #activityLogs {
+            max-height: 100px;
+            overflow-y: auto;
+            background-color: #f8f9fa;
+            padding: 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            margin-top: 10px;
+            border: 1px solid #e0e0e0;
+        }
+
+        .log-entry {
+            margin-bottom: 4px;
+            padding: 2px 0;
+            border-bottom: 1px solid #eee;
+        }
+
+        button {
+            background-color: #0a66c2;
+            color: white;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 16px;
+            cursor: pointer;
+            font-weight: bold;
+            width: 100%;
+            transition: background-color 0.2s;
+        }
+
+        button:hover {
+            background-color: #004182;
+        }
+
+        button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+
+        .error {
+            color: #dc2626;
+            font-size: 12px;
+        }
+
+        .success {
+            color: #059669;
+            font-size: 12px;
+        }
+
+        small {
+            color: #666;
+            font-size: 11px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <img src="../images/icon.svg" alt="Logo" class="logo">
+            <h2 style="margin: 0;">LinkedIn Assistant</h2>
+        </div>
+
+        <div class="status-box">
+            <div class="status-item">
+                <span>Status:</span>
+                <span id="status" class="value">Not Running</span>
+            </div>
+            <div class="status-item">
+                <span>Connections Today:</span>
+                <span id="connectionsCount" class="value">0/30</span>
+            </div>
+        </div>
+
+        <div class="settings-section">
+            <div class="input-group">
+                <label for="searchQuery">Search Keywords:</label>
+                <input type="text" id="searchQuery" placeholder="e.g., Marketing Manager, CEO">
+            </div>
+
+            <div class="input-group">
+                <label for="location">Location:</label>
+                <input type="text" id="location" placeholder="e.g., United States, London">
+            </div>
+
+            <div class="input-group">
+                <label for="messageTemplate">Connection Message:</label>
+                <textarea id="messageTemplate" placeholder="Hi {firstName}, I'd like to connect..."></textarea>
+                <small>Use {firstName} and {position} as variables</small>
+            </div>
+        </div>
+
+        <div id="activityLogs"></div>
+
+        <button id="startBtn">Start Automation</button>
+        <button id="stopBtn" style="display: none;">Stop Automation</button>
+    </div>
+
+    <script src="popup.js"></script>
+</body>
+</html>

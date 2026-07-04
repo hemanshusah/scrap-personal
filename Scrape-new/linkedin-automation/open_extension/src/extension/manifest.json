@@ -1,0 +1,32 @@
+{
+    "manifest_version": 3,
+    "name": "LinkedIn Connection Automator",
+    "version": "1.0.0",
+    "description": "Automate LinkedIn connections with smart management",
+    "permissions": [
+      "storage",
+      "tabs",
+      "alarms",
+      "scripting"
+    ],
+    "host_permissions": [
+      "https://www.linkedin.com/*"
+    ],
+    "background": {
+      "service_worker": "background/background.js"
+    },
+    "action": {
+      "default_popup": "popup/popup.html",
+      "default_icon": {
+        "16": "assets/icon16.svg",
+        "48": "assets/icon48.svg",
+        "128": "assets/icon128.svg"
+      }
+    },
+    "content_scripts": [
+      {
+        "matches": ["https://www.linkedin.com/*"],
+        "js": ["content/content.js"]
+      }
+    ]
+  }

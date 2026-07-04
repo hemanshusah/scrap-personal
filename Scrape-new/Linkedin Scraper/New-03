@@ -1,0 +1,156 @@
+import tkinter as tk
+from tkinter import messagebox
+from selenium import webdriver
+from selenium.webdriver.common.by import By
+from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support import expected_conditions as EC
+import time
+import random
+
+class LinkedInAutomater:
+    def __init__(self):
+        self.driver = None
+
+    def initialize_driver(self):
+        options = webdriver.ChromeOptions()
+        options.add_argument('--disable-notifications')
+        options.add_argument('--start-maximized')
+        self.driver = webdriver.Chrome(options=options)
+
+    def login(self, email, password):
+        try:
+            self.driver.get("https://www.linkedin.com/login")
+            WebDriverWait(self.driver, 10).until(
+                EC.presence_of_element_located((By.ID, "username"))
+            ).send_keys(email)
+
+            self.driver.find_element(By.ID, "password").send_keys(password)
+            self.driver.find_element(By.CSS_SELECTOR, "button[type='submit']").click()
+
+            WebDriverWait(self.driver, 10).until(
+                EC.presence_of_element_located((By.ID, "global-nav"))
+            )
+            return True
+        except Exception as e:
+            print(f"Login error: {str(e)}")
+            return False
+
+    def send_connection_requests(self, keywords, connection_note, max_requests):
+        try:
+            search_url = f"https://www.linkedin.com/search/results/people/?keywords={keywords}"
+            self.driver.get(search_url)
+            requests_sent = 0
+
+            while requests_sent < max_requests:
+                search_results = WebDriverWait(self.driver, 10).until(
+                    EC.presence_of_all_elements_located((By.CSS_SELECTOR, "li.reusable-search__result-container"))
+                )
+
+                for result in search_results:
+                    if requests_sent >= max_requests:
+                        break
+
+                    try:
+                        connect_button = result.find_element(By.XPATH, ".//button[contains(@aria-label, 'Connect')]")
+                        self.driver.execute_script("arguments[0].scrollIntoView(true);", connect_button)
+                        connect_button.click()
+
+                        if connection_note:
+                            add_note_button = WebDriverWait(self.driver, 5).until(
+                                EC.presence_of_element_located((By.XPATH, "//button[contains(., 'Add a note')]"))
+                            )
+                            add_note_button.click()
+                            WebDriverWait(self.driver, 5).until(
+                                EC.presence_of_element_located((By.ID, "custom-message"))
+                            ).send_keys(connection_note)
+                            self.driver.find_element(By.XPATH, "//button[contains(., 'Send')]").click()
+                        else:
+                            self.driver.find_element(By.XPATH, "//button[contains(., 'Send')]").click()
+
+                        requests_sent += 1
+                        time.sleep(random.uniform(5, 10))
+                    except Exception as e:
+                        print(f"Error sending request: {str(e)}")
+                        continue
+
+            return requests_sent
+        except Exception as e:
+            print(f"Connection requests error: {str(e)}")
+            return 0
+
+    def close(self):
+        if self.driver:
+            self.driver.quit()
+
+class LinkedInAutomaterApp:
+    def __init__(self):
+        self.automater = LinkedInAutomater()
+        self.root = tk.Tk()
+        self.root.title("LinkedIn Automater")
+        self.create_ui()
+
+    def create_ui(self):
+        tk.Label(self.root, text="Email:").grid(row=0, column=0, padx=10, pady=10)
+        self.email_var = tk.StringVar()
+        tk.Entry(self.root, textvariable=self.email_var).grid(row=0, column=1, padx=10, pady=10)
+
+        tk.Label(self.root, text="Password:").grid(row=1, column=0, padx=10, pady=10)
+        self.password_var = tk.StringVar()
+        tk.Entry(self.root, textvariable=self.password_var, show="*").grid(row=1, column=1, padx=10, pady=10)
+
+        tk.Button(self.root, text="Login", command=self.login).grid(row=2, column=0, columnspan=2, pady=10)
+
+        tk.Label(self.root, text="Keywords:").grid(row=3, column=0, padx=10, pady=10)
+        self.keywords_var = tk.StringVar()
+        tk.Entry(self.root, textvariable=self.keywords_var).grid(row=3, column=1, padx=10, pady=10)
+
+        tk.Label(self.root, text="Connection Note:").grid(row=4, column=0, padx=10, pady=10)
+        self.note_var = tk.StringVar()
+        tk.Entry(self.root, textvariable=self.note_var).grid(row=4, column=1, padx=10, pady=10)
+
+        tk.Label(self.root, text="Max Requests:").grid(row=5, column=0, padx=10, pady=10)
+        self.max_requests_var = tk.StringVar(value="10")
+        tk.Entry(self.root, textvariable=self.max_requests_var).grid(row=5, column=1, padx=10, pady=10)
+
+        tk.Button(self.root, text="Send Requests", command=self.send_requests).grid(row=6, column=0, columnspan=2, pady=10)
+        tk.Button(self.root, text="Quit", command=self.quit_app).grid(row=7, column=0, columnspan=2, pady=10)
+
+    def login(self):
+        email = self.email_var.get()
+        password = self.password_var.get()
+        if not email or not password:
+            messagebox.showerror("Error", "Email and password are required")
+            return
+
+        self.automater.initialize_driver()
+        if self.automater.login(email, password):
+            messagebox.showinfo("Success", "Logged in successfully")
+        else:
+            messagebox.showerror("Error", "Login failed")
+
+    def send_requests(self):
+        keywords = self.keywords_var.get()
+        note = self.note_var.get()
+        try:
+            max_requests = int(self.max_requests_var.get())
+        except ValueError:
+            messagebox.showerror("Error", "Invalid number of max requests")
+            return
+
+        if not keywords:
+            messagebox.showerror("Error", "Keywords are required")
+            return
+
+        sent = self.automater.send_connection_requests(keywords, note, max_requests)
+        messagebox.showinfo("Success", f"Sent {sent} connection requests")
+
+    def quit_app(self):
+        self.automater.close()
+        self.root.quit()
+
+    def run(self):
+        self.root.mainloop()
+
+if __name__ == "__main__":
+    app = LinkedInAutomaterApp()
+    app.run()

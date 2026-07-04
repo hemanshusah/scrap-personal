@@ -1,0 +1,133 @@
+import React, { useState } from 'react';
+import * as XLSX from 'xlsx';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Loader2 } from 'lucide-react';
+
+const ExcelGenerator = () => {
+  const [prompt, setPrompt] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const CLAUDE_API_ENDPOINT = 'https://api.anthropic.com/v1/messages';
+
+  const generateExcelContent = async (userPrompt) => {
+    try {
+      const response = await fetch(CLAUDE_API_ENDPOINT, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'anthropic-version': '2023-06-01',
+          'x-api-key': 'YOUR_API_KEY', // Replace with actual API key
+        },
+        body: JSON.stringify({
+          model: 'claude-3-sonnet-20240229',
+          max_tokens: 4096,
+          messages: [{
+            role: 'user',
+            content: `Generate content for an Excel spreadsheet based on this prompt: ${userPrompt}. 
+                     Return the data in a JSON format with these properties:
+                     1. sheets: array of sheet objects with name and data
+                     2. styling: object with color schemes and formatting
+                     3. title: string for the workbook title
+                     Make it visually appealing and professional.`
+          }]
+        })
+      });
+
+      const data = await response.json();
+      return JSON.parse(data.content[0].text);
+    } catch (err) {
+      throw new Error('Failed to generate content');
+    }
+  };
+
+  const applyExcelStyling = (worksheet, styling) => {
+    // Apply background colors
+    for (let cell in worksheet) {
+      if (worksheet[cell].v) {
+        worksheet[cell].s = {
+          fill: { fgColor: { rgb: styling.colors.background } },
+          font: { color: { rgb: styling.colors.text }, bold: true },
+          alignment: { horizontal: 'center', vertical: 'center' },
+          border: {
+            top: { style: 'thin', color: { rgb: styling.colors.border } },
+            bottom: { style: 'thin', color: { rgb: styling.colors.border } },
+            left: { style: 'thin', color: { rgb: styling.colors.border } },
+            right: { style: 'thin', color: { rgb: styling.colors.border } }
+          }
+        };
+      }
+    }
+  };
+
+  const handleGenerate = async () => {
+    if (!prompt) {
+      setError('Please enter a prompt');
+      return;
+    }
+
+    setLoading(true);
+    setError('');
+
+    try {
+      // Generate content using Claude API
+      const content = await generateExcelContent(prompt);
+      
+      // Create a new workbook
+      const workbook = XLSX.utils.book_new();
+      
+      // Process each sheet
+      content.sheets.forEach(sheet => {
+        const worksheet = XLSX.utils.json_to_sheet(sheet.data);
+        applyExcelStyling(worksheet, content.styling);
+        XLSX.utils.book_append_sheet(workbook, worksheet, sheet.name);
+      });
+
+      // Generate Excel file
+      XLSX.writeFile(workbook, `${content.title}.xlsx`);
+    } catch (err) {
+      setError('Failed to generate Excel file. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Card className="w-full max-w-xl mx-auto mt-8">
+      <CardHeader>
+        <CardTitle>Excel Generator</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="space-y-4">
+          <Input
+            placeholder="Enter your prompt (e.g., 'Create a social media content calendar')"
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            className="w-full"
+          />
+          <Button 
+            onClick={handleGenerate}
+            disabled={loading}
+            className="w-full"
+          >
+            {loading ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Generating...
+              </>
+            ) : (
+              'Generate Excel'
+            )}
+          </Button>
+          {error && (
+            <p className="text-red-500 text-sm">{error}</p>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+};
+
+export default ExcelGenerator;

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Main Z shape scaled for 128px -->
+  <path d="
+    M 20 20
+    L 108 20
+    L 108 35
+    L 45 93
+    L 108 93
+    L 108 108
+    L 20 108
+    L 20 93
+    L 83 35
+    L 20 35
+    Z" 
+    fill="black"/>
+    
+  <!-- Small accent square -->
+  <rect x="95" y="12" width="16" height="16" fill="#ff4500"/>
+</svg>

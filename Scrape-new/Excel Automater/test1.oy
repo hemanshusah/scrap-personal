@@ -1,0 +1,146 @@
+import streamlit as st
+import anthropic
+import json
+from openpyxl import Workbook
+from openpyxl.styles import PatternFill, Font, Alignment, Border, Side
+from openpyxl.utils import get_column_letter
+import io
+
+class ExcelGenerator:
+    def __init__(self, api_key):
+        self.client = anthropic.Anthropic(api_key=api_key)
+
+    def generate_content(self, prompt):
+        """Generate content using Claude API"""
+        message = self.client.messages.create(
+            model="claude-3-sonnet-20240229",
+            max_tokens=4096,
+            messages=[{
+                "role": "user",
+                "content": f"""Generate content for an Excel spreadsheet based on this prompt: {prompt}. 
+                Return the data in a JSON format with these properties:
+                1. sheets: array of sheet objects with name and data (data should be a list of dictionaries)
+                2. styling: object with color schemes and formatting
+                3. title: string for the workbook title
+                Make it visually appealing and professional."""
+            }]
+        )
+        
+        try:
+            return json.loads(message.content[0].text)
+        except json.JSONDecodeError:
+            raise ValueError("Failed to parse Claude's response")
+
+    def apply_styling(self, ws, styling):
+        """Apply styling to worksheet"""
+        # Create style objects
+        header_fill = PatternFill(start_color=styling['colors']['header'],
+                                end_color=styling['colors']['header'],
+                                fill_type='solid')
+        
+        cell_fill = PatternFill(start_color=styling['colors']['background'],
+                               end_color=styling['colors']['background'],
+                               fill_type='solid')
+        
+        border = Border(
+            left=Side(style='thin', color=styling['colors']['border']),
+            right=Side(style='thin', color=styling['colors']['border']),
+            top=Side(style='thin', color=styling['colors']['border']),
+            bottom=Side(style='thin', color=styling['colors']['border'])
+        )
+
+        # Apply styles to header row
+        for cell in ws[1]:
+            cell.fill = header_fill
+            cell.font = Font(bold=True, color=styling['colors']['text'])
+            cell.alignment = Alignment(horizontal='center', vertical='center')
+            cell.border = border
+
+        # Apply styles to data cells
+        for row in ws.iter_rows(min_row=2):
+            for cell in row:
+                cell.fill = cell_fill
+                cell.font = Font(color=styling['colors']['text'])
+                cell.alignment = Alignment(horizontal='center', vertical='center')
+                cell.border = border
+
+        # Adjust column widths
+        for column in ws.columns:
+            max_length = 0
+            column_letter = get_column_letter(column[0].column)
+            for cell in column:
+                try:
+                    if len(str(cell.value)) > max_length:
+                        max_length = len(str(cell.value))
+                except:
+                    pass
+            ws.column_dimensions[column_letter].width = max_length + 2
+
+    def create_excel(self, content):
+        """Create Excel file from generated content"""
+        wb = Workbook()
+        
+        # Remove default sheet
+        wb.remove(wb.active)
+        
+        # Create sheets and add data
+        for sheet in content['sheets']:
+            ws = wb.create_sheet(sheet['name'])
+            
+            # Add headers
+            headers = list(sheet['data'][0].keys())
+            for col, header in enumerate(headers, 1):
+                ws.cell(row=1, column=col, value=header)
+            
+            # Add data
+            for row, data_dict in enumerate(sheet['data'], 2):
+                for col, key in enumerate(headers, 1):
+                    ws.cell(row=row, column=col, value=data_dict[key])
+            
+            # Apply styling
+            self.apply_styling(ws, content['styling'])
+        
+        # Save to bytes buffer
+        excel_buffer = io.BytesIO()
+        wb.save(excel_buffer)
+        excel_buffer.seek(0)
+        
+        return excel_buffer, content['title']
+
+def main():
+    st.set_page_config(page_title="Excel Generator", page_icon="📊")
+    st.title("Excel Generator")
+
+    # API Key input
+    api_key = st.text_input("Enter your Claude API Key:", type="password")
+    
+    # Prompt input
+    prompt = st.text_area("Enter your prompt:", 
+                         placeholder="e.g., Create a social media content calendar")
+    
+    if st.button("Generate Excel", disabled=not (api_key and prompt)):
+        try:
+            with st.spinner("Generating your Excel file..."):
+                generator = ExcelGenerator(api_key)
+                
+                # Generate content
+                content = generator.generate_content(prompt)
+                
+                # Create Excel file
+                excel_buffer, title = generator.create_excel(content)
+                
+                # Offer download
+                st.download_button(
+                    label="Download Excel File",
+                    data=excel_buffer,
+                    file_name=f"{title}.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                )
+                
+                st.success("Excel file generated successfully!")
+                
+        except Exception as e:
+            st.error(f"An error occurred: {str(e)}")
+
+if __name__ == "__main__":
+    main()

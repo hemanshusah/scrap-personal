@@ -1,0 +1,36 @@
+# Original scraper core requirements
+pandas==2.2.0
+requests==2.31.0
+beautifulsoup4==4.12.3
+selenium==4.17.2
+fake-useragent==1.4.0
+chromedriver-autoinstaller==0.6.3
+
+# Web framework and database
+fastapi==0.109.1
+uvicorn==0.27.0
+sqlalchemy==2.0.25
+psycopg2-binary==2.9.9
+
+# Authentication and security
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+python-multipart==0.0.7
+pydantic==2.5.3
+pydantic[email]==2.5.3
+
+# Database migrations
+alembic==1.13.1
+
+# Environment and configuration
+python-dotenv==1.0.1
+
+# Background tasks
+redis==5.0.1
+celery==5.3.6
+
+# File storage
+boto3==1.34.14
+
+# Payment processing
+razorpay==1.4.1

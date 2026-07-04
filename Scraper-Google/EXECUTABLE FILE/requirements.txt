@@ -1,0 +1,11 @@
+# requirements.txt
+pandas
+openpyxl
+requests
+beautifulsoup4
+selenium
+chromedriver-autoinstaller
+Pillow
+pyinstaller
+
+# Install all requirements at once

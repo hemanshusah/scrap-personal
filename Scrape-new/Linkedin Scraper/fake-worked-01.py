@@ -1,0 +1,326 @@
+
+#not working
+
+
+import tkinter as tk
+from tkinter import ttk, messagebox, filedialog
+from selenium import webdriver
+from selenium.webdriver.common.by import By
+from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support import expected_conditions as EC
+from selenium.common.exceptions import TimeoutException, NoSuchElementException
+import time
+import json
+import random
+import csv
+from datetime import datetime
+
+class LinkedInAutomater:
+    def __init__(self):
+        self.driver = None
+        self.wait_time = random.uniform(2, 4)
+        self.connected_profiles = []  # Store profiles we've connected with
+        
+    def initialize_driver(self):
+        options = webdriver.ChromeOptions()
+        options.add_argument('--disable-notifications')
+        self.driver = webdriver.Chrome(options=options)
+        self.driver.maximize_window()
+        
+    def login(self, email, password):
+        try:
+            self.driver.get('https://www.linkedin.com/login')
+            
+            email_field = WebDriverWait(self.driver, 10).until(
+                EC.presence_of_element_located((By.ID, "username"))
+            )
+            email_field.send_keys(email)
+            
+            password_field = self.driver.find_element(By.ID, "password")
+            password_field.send_keys(password)
+            
+            login_button = self.driver.find_element(By.CSS_SELECTOR, "button[type='submit']")
+            login_button.click()
+            
+            time.sleep(self.wait_time)
+            return True
+            
+        except Exception as e:
+            print(f"Login failed: {str(e)}")
+            return False
+
+    def get_profile_data(self, profile_element):
+        """Extract profile data from the search result element."""
+        try:
+            # Get name
+            name_elem = profile_element.find_element(By.CSS_SELECTOR, "span.entity-result__title-text")
+            name = name_elem.text.strip().split('\n')[0]  # Remove connection degree
+
+            # Get company
+            company = "Not specified"
+            try:
+                company_elem = profile_element.find_element(By.CSS_SELECTOR, "div.entity-result__primary-subtitle")
+                company = company_elem.text.strip()
+            except NoSuchElementException:
+                pass
+
+            # Get profile URL
+            try:
+                profile_link = name_elem.find_element(By.CSS_SELECTOR, "a").get_attribute("href")
+            except:
+                profile_link = "Not available"
+
+            return {
+                "name": name,
+                "company": company,
+                "profile_url": profile_link,
+                "connection_time": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            }
+        except Exception as e:
+            print(f"Error extracting profile data: {str(e)}")
+            return None
+            
+    def send_connection_requests(self, keywords, connection_note, max_requests=10):
+        """Send connection requests with a custom note."""
+        try:
+            search_url = f"https://www.linkedin.com/search/results/people/?keywords={keywords}"
+            self.driver.get(search_url)
+            time.sleep(self.wait_time)
+            
+            requests_sent = 0
+            page = 1
+            
+            while requests_sent < max_requests:
+                # Find all search results
+                search_results = WebDriverWait(self.driver, 10).until(
+                    EC.presence_of_all_elements_located((By.CSS_SELECTOR, "li.reusable-search__result-container"))
+                )
+                
+                for result in search_results:
+                    if requests_sent >= max_requests:
+                        break
+
+                    try:
+                        # Get profile data before clicking connect
+                        profile_data = self.get_profile_data(result)
+                        if not profile_data:
+                            continue
+
+                        # Find and click connect button
+                        connect_button = result.find_element(By.XPATH, ".//button[contains(.,'Connect')]")
+                        self.driver.execute_script("arguments[0].scrollIntoView();", connect_button)
+                        time.sleep(self.wait_time)
+                        connect_button.click()
+                        time.sleep(self.wait_time)
+
+                        try:
+                            # Look for "Add a note" button
+                            add_note_button = WebDriverWait(self.driver, 5).until(
+                                EC.presence_of_element_located((By.XPATH, "//button[contains(.,'Add a note')]"))
+                            )
+                            add_note_button.click()
+                            time.sleep(self.wait_time)
+
+                            # Add the custom note
+                            note_field = WebDriverWait(self.driver, 5).until(
+                                EC.presence_of_element_located((By.ID, "custom-message"))
+                            )
+                            note_field.send_keys(connection_note)
+                            time.sleep(self.wait_time)
+
+                            # Click send
+                            send_button = self.driver.find_element(By.XPATH, "//button[contains(.,'Send')]")
+                            send_button.click()
+                        except TimeoutException:
+                            # If "Add a note" is not available, just send the request
+                            send_button = WebDriverWait(self.driver, 5).until(
+                                EC.presence_of_element_located((By.XPATH, "//button[contains(.,'Send now')]"))
+                            )
+                            send_button.click()
+
+                        # Store the profile data
+                        self.connected_profiles.append(profile_data)
+                        requests_sent += 1
+                        time.sleep(random.uniform(3, 5))
+
+                    except Exception as e:
+                        print(f"Error processing profile: {str(e)}")
+                        continue
+
+                # Go to next page if needed
+                if requests_sent < max_requests:
+                    try:
+                        next_button = self.driver.find_element(By.XPATH, 
+                            f"//button[@aria-label='Page {page + 1}']")
+                        next_button.click()
+                        page += 1
+                        time.sleep(self.wait_time)
+                    except NoSuchElementException:
+                        break
+
+            return requests_sent
+
+        except Exception as e:
+            print(f"Error sending connection requests: {str(e)}")
+            return 0
+
+    def save_connected_profiles(self, filename):
+        """Save connected profiles to a CSV file."""
+        if not self.connected_profiles:
+            return False
+
+        try:
+            with open(filename, 'w', newline='', encoding='utf-8') as file:
+                writer = csv.DictWriter(file, fieldnames=["name", "company", "profile_url", "connection_time"])
+                writer.writeheader()
+                writer.writerows(self.connected_profiles)
+            return True
+        except Exception as e:
+            print(f"Error saving profiles: {str(e)}")
+            return False
+
+    def close(self):
+        if self.driver:
+            self.driver.quit()
+
+class LinkedInAutomaterGUI:
+    def __init__(self):
+        self.root = tk.Tk()
+        self.root.title("LinkedIn Automater")
+        self.root.geometry("500x700")
+        
+        self.automater = LinkedInAutomater()
+        self.create_widgets()
+        
+    def create_widgets(self):
+        # Login Frame
+        login_frame = ttk.LabelFrame(self.root, text="Login", padding="10")
+        login_frame.pack(fill="x", padx=10, pady=5)
+        
+        ttk.Label(login_frame, text="Email:").pack(fill="x")
+        self.email_var = tk.StringVar()
+        ttk.Entry(login_frame, textvariable=self.email_var).pack(fill="x")
+        
+        ttk.Label(login_frame, text="Password:").pack(fill="x")
+        self.password_var = tk.StringVar()
+        ttk.Entry(login_frame, textvariable=self.password_var, show="*").pack(fill="x")
+        
+        ttk.Button(login_frame, text="Login", command=self.handle_login).pack(pady=5)
+        
+        # Connection Request Frame
+        request_frame = ttk.LabelFrame(self.root, text="Send Connection Requests", padding="10")
+        request_frame.pack(fill="x", padx=10, pady=5)
+        
+        ttk.Label(request_frame, text="Search Keywords:").pack(fill="x")
+        self.keywords_var = tk.StringVar()
+        ttk.Entry(request_frame, textvariable=self.keywords_var).pack(fill="x")
+        
+        ttk.Label(request_frame, text="Connection Note:").pack(fill="x")
+        self.note_var = tk.StringVar(value="I'd like to connect with you on LinkedIn!")
+        note_entry = ttk.Entry(request_frame, textvariable=self.note_var)
+        note_entry.pack(fill="x")
+        
+        ttk.Label(request_frame, text="Max Requests:").pack(fill="x")
+        self.max_requests_var = tk.StringVar(value="10")
+        ttk.Entry(request_frame, textvariable=self.max_requests_var).pack(fill="x")
+        
+        ttk.Button(request_frame, text="Send Requests", 
+                  command=self.handle_send_requests).pack(pady=5)
+
+        # Export Frame
+        export_frame = ttk.LabelFrame(self.root, text="Export Data", padding="10")
+        export_frame.pack(fill="x", padx=10, pady=5)
+        
+        ttk.Button(export_frame, text="Export Connected Profiles", 
+                  command=self.handle_export).pack(pady=5)
+        
+        # Status Frame
+        status_frame = ttk.LabelFrame(self.root, text="Status", padding="10")
+        status_frame.pack(fill="x", padx=10, pady=5)
+        
+        self.status_var = tk.StringVar(value="Not logged in")
+        ttk.Label(status_frame, textvariable=self.status_var).pack(fill="x")
+        
+        # Quit Button
+        ttk.Button(self.root, text="Quit", command=self.quit_app).pack(pady=10)
+        
+    def handle_login(self):
+        email = self.email_var.get()
+        password = self.password_var.get()
+        
+        if not email or not password:
+            messagebox.showerror("Error", "Please enter both email and password")
+            return
+            
+        try:
+            self.automater.initialize_driver()
+            if self.automater.login(email, password):
+                self.status_var.set("Logged in successfully")
+                messagebox.showinfo("Success", "Logged in to LinkedIn")
+            else:
+                self.status_var.set("Login failed")
+                messagebox.showerror("Error", "Failed to login")
+                
+        except Exception as e:
+            self.status_var.set("Login error")
+            messagebox.showerror("Error", f"Login error: {str(e)}")
+            
+    def handle_send_requests(self):
+        if not self.automater.driver:
+            messagebox.showerror("Error", "Please login first")
+            return
+            
+        keywords = self.keywords_var.get()
+        connection_note = self.note_var.get()
+        
+        try:
+            max_requests = int(self.max_requests_var.get())
+        except ValueError:
+            messagebox.showerror("Error", "Please enter a valid number for max requests")
+            return
+            
+        if not keywords:
+            messagebox.showerror("Error", "Please enter search keywords")
+            return
+            
+        try:
+            requests_sent = self.automater.send_connection_requests(keywords, connection_note, max_requests)
+            self.status_var.set(f"Sent {requests_sent} connection requests")
+            messagebox.showinfo("Success", f"Sent {requests_sent} connection requests")
+            
+        except Exception as e:
+            self.status_var.set("Error sending requests")
+            messagebox.showerror("Error", f"Error sending requests: {str(e)}")
+
+    def handle_export(self):
+        """Handle exporting connected profiles to CSV."""
+        if not self.automater.connected_profiles:
+            messagebox.showwarning("Warning", "No connection data to export")
+            return
+
+        try:
+            filename = filedialog.asksaveasfilename(
+                defaultextension=".csv",
+                filetypes=[("CSV files", "*.csv")],
+                initialfile="linkedin_connections.csv"
+            )
+            
+            if filename:
+                if self.automater.save_connected_profiles(filename):
+                    messagebox.showinfo("Success", "Successfully exported connection data")
+                else:
+                    messagebox.showerror("Error", "Failed to export connection data")
+        except Exception as e:
+            messagebox.showerror("Error", f"Error exporting data: {str(e)}")
+            
+    def quit_app(self):
+        if self.automater:
+            self.automater.close()
+        self.root.quit()
+        
+    def run(self):
+        self.root.mainloop()
+
+if __name__ == "__main__":
+    app = LinkedInAutomaterGUI()
+    app.run()

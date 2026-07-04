@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>LinkedIn Automation</title>
+    <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Login Screen -->
+        <div id="loginScreen" class="screen">
+            <h2>Login</h2>
+            <div class="form-group">
+                <label for="email">Email:</label>
+                <input type="email" id="email" placeholder="Enter your email">
+            </div>
+            <div class="form-group">
+                <label for="password">Password:</label>
+                <input type="password" id="password" placeholder="Enter your password">
+            </div>
+            <button id="loginBtn" class="btn primary">Login</button>
+            <p class="text-center">
+                <a href="#" id="showRegister">Need an account? Register</a>
+            </p>
+        </div>
+
+        <!-- Register Screen -->
+        <div id="registerScreen" class="screen hidden">
+            <h2>Register</h2>
+            <div class="form-group">
+                <label for="regEmail">Email:</label>
+                <input type="email" id="regEmail" placeholder="Enter your email">
+            </div>
+            <div class="form-group">
+                <label for="regPassword">Password:</label>
+                <input type="password" id="regPassword" placeholder="Enter your password">
+            </div>
+            <div class="form-group">
+                <label for="regConfirmPassword">Confirm Password:</label>
+                <input type="password" id="regConfirmPassword" placeholder="Confirm your password">
+            </div>
+            <button id="registerBtn" class="btn primary">Register</button>
+            <p class="text-center">
+                <a href="#" id="showLogin">Already have an account? Login</a>
+            </p>
+        </div>
+
+        <!-- Main Screen -->
+        <div id="mainScreen" class="screen hidden">
+            <h2>LinkedIn Automation</h2>
+            
+            <div class="status-section">
+                <h3>Account Status</h3>
+                <p>Plan: <span id="userPlan">Basic</span></p>
+                <p>Credits Remaining: <span id="credits">0</span></p>
+                <p>Connections Today: <span id="connections-today">0</span>/<span id="daily-limit">30</span></p>
+            </div>
+
+            <div class="control-section">
+                <button id="startBtn" class="btn primary">Start Automation</button>
+                <button id="stopBtn" class="btn secondary" disabled>Stop</button>
+            </div>
+
+            <div class="settings-section">
+                <h3>Settings</h3>
+                <div class="setting-item">
+                    <label for="connectionMessage">Connection Message:</label>
+                    <textarea id="connectionMessage" rows="3">Hi, I'd like to join your network!</textarea>
+                </div>
+                
+                <div class="setting-item">
+                    <label for="dailyLimit">Daily Connection Limit:</label>
+                    <input type="number" id="dailyLimit" value="30" min="1" max="30">
+                </div>
+            </div>
+
+            <button id="logoutBtn" class="btn secondary mt-10">Logout</button>
+        </div>
+    </div>
+    <script src="popup.js"></script>
+</body>
+</html>
